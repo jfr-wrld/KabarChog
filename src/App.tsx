@@ -30,7 +30,16 @@ import {
   Github,
   Mail,
   MessageCircle,
-  ArrowUp
+  ArrowUp,
+  Lock,
+  Copy,
+  Play,
+  Shield,
+  Code,
+  Box,
+  RefreshCw,
+  ExternalLink,
+  Check
 } from 'lucide-react';
 
 // --- Sub-components ---
@@ -574,6 +583,532 @@ const DocsView = () => {
   );
 };
 
+const DemoView = ({ onConnect, isConnected, walletAddress }: { onConnect: () => void; isConnected: boolean; walletAddress: string | null }) => {
+  const [selectedId, setSelectedId] = useState('live-feed');
+  const [callCount, setCallCount] = useState(0);
+  const [isCalling, setIsCalling] = useState(false);
+  const [response, setResponse] = useState<any>(null);
+  const [isWalletPopupOpen, setIsWalletPopupOpen] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const [inputs, setInputs] = useState<any>({ limit: 10, market: 'crypto', symbol: 'BTC', risk: 'moderate', selectedAsset: 'BTC' });
+  const [activeTab, setActiveTab] = useState<'json' | 'visual' | 'logs'>('json');
+  const [logs, setLogs] = useState<string[]>([]);
+
+  const endpoints = [
+    { id: 'live-feed', name: 'Live Feed', path: '/v1/live', method: 'GET', price: '$0.001', desc: 'Real-time stream of market-impacting events.' },
+    { id: 'ticker-feed', name: 'Ticker Feed', path: '/v1/ticker', method: 'GET', price: '$0.002', desc: 'Aggregated semantic signals for specific assets.' },
+    { id: 'hourly-digest', name: 'Hourly Digest', path: '/v1/digest/hourly', method: 'GET', price: '$0.003', desc: 'Compressed market intelligence summary every 60m.' },
+    { id: 'daily-digest', name: 'Daily Digest', path: '/v1/digest/daily', method: 'GET', price: '$0.005', desc: 'Comprehensive high-level sentiment architecture.' },
+    { id: 'sentiment', name: 'Sentiment Distribution', path: '/v1/logic/sentiment', method: 'POST', price: '$0.002', desc: 'Calculate global fear/greed clustering.' },
+    { id: 'trading-plan', name: 'Trading Plan Analysis', path: '/v1/agent/strategy', method: 'POST', price: '$0.01', desc: 'AI-generated tactical approach based on live silos.' },
+    { id: 'custom-analysis', name: 'Custom Analysis', path: '/v1/compute/custom', method: 'POST', price: '$0.05', desc: 'Full compute power for user-defined logic queries.' },
+  ];
+
+  const assets = ['BTC', 'ETH', 'SOL', 'MONAD', 'NASDAQ', 'GOLD', 'USDT'];
+
+  const selectedEndpoint = endpoints.find(e => e.id === selectedId) || endpoints[0];
+
+  const handleCall = () => {
+    if (callCount >= 5) return;
+    setIsWalletPopupOpen(true);
+  };
+
+  const confirmCall = () => {
+    setIsWalletPopupOpen(false);
+    setIsCalling(true);
+    setResponse(null);
+    setLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] Initializing x402 handshake...`, `[${new Date().toLocaleTimeString()}] Verified wallet signature: ${walletAddress?.slice(0, 10)}...`]);
+
+    setTimeout(() => {
+      setLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] Requesting Silo: ${selectedEndpoint.path}`, `[${new Date().toLocaleTimeString()}] x402 Settlement Complete: ${selectedEndpoint.price}`]);
+      
+      const mockResponses: Record<string, any> = {
+        'live-feed': {
+          status: "success",
+          timestamp: new Date().toISOString(),
+          events: [
+            { id: "e_982", type: "MACRO", source: "Silo_Alpha", sentiment: "Bullish", weight: 0.89, text: "Monad testnet metrics exceeding parallelize expectations." },
+            { id: "e_983", type: "LIQUIDITY", source: "Silo_Beta", sentiment: "Neutral", weight: 0.45, text: "Large wallet movement detected in $SOL cluster." }
+          ]
+        },
+        'ticker-feed': {
+          status: "success",
+          symbol: inputs.selectedAsset || "BTC",
+          signals: { momentum: "strong", institutional_flow: "inflow", social_score: 82.4 },
+          intelligence_layer: "KabarChog v2.4-stable"
+        },
+        'trading-plan': {
+          status: "success",
+          strategy: "Defensive Accumulation",
+          tactics: [`Hedge ${inputs.selectedAsset} exposure`, "Stable rotation on delta peaks"],
+          risk_adjustment: inputs.risk || "moderate"
+        }
+      };
+
+      setResponse(mockResponses[selectedId] || { status: "success", msg: "Data retrieved from KabarChog Silos", data: { count: inputs.limit || 5, type: selectedId, asset: inputs.selectedAsset } });
+      setLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] Data stream established.`, `[${new Date().toLocaleTimeString()}] Received payload: 2.1kb`]);
+      setIsCalling(false);
+      setCallCount(prev => prev + 1);
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 3000);
+    }, 1500);
+  };
+
+  const JsonHighlighter = ({ data }: { data: any }) => {
+    const jsonString = JSON.stringify(data, null, 2);
+    
+    return (
+      <div className="font-mono text-sm leading-relaxed overflow-x-auto">
+        {jsonString.split('\n').map((line, i) => {
+          // Very basic syntax highlighting logic
+          const isKey = line.includes('":');
+          const isString = line.includes('"') && !isKey;
+          const isNumber = line.match(/\d+/) && !isString && !isKey;
+          const isBoolean = (line.includes('true') || line.includes('false')) && !isString && !isKey;
+
+          return (
+            <div key={i} className="flex gap-4 group hover:bg-white/5 px-2">
+              <span className="opacity-20 text-right w-6 select-none">{i + 1}</span>
+              <span className={
+                isKey ? 'text-primary' : 
+                isString ? 'text-green-400' : 
+                isNumber ? 'text-secondary' : 
+                isBoolean ? 'text-tertiary' : 
+                'text-white/80'
+              }>
+                {line}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  if (!isConnected) {
+    return (
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center px-6">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-xl w-full text-center bg-surface-container border border-white/5 p-12 rounded-[48px] shadow-2xl relative overflow-hidden"
+        >
+          <div className="absolute top-0 left-0 w-full h-full bg-primary/5 blur-[100px] pointer-events-none" />
+          <div className="w-20 h-20 bg-primary/10 border border-primary/20 rounded-3xl flex items-center justify-center mx-auto mb-8">
+            <Lock className="w-10 h-10 text-primary" />
+          </div>
+          <h1 className="text-4xl font-display font-bold text-white mb-4">Access Restricted</h1>
+          <p className="text-on-surface-variant text-lg mb-10 leading-relaxed uppercase tracking-wide font-mono text-sm">
+            To prevent silo state pollution, the API Explorer requires a valid wallet signature to initialize. 
+          </p>
+          <button 
+            onClick={onConnect}
+            className="w-full py-5 bg-primary text-white rounded-2xl font-mono text-sm font-black uppercase tracking-widest shadow-[0_0_40_rgba(91,46,255,0.3)] hover:scale-[1.02] active:scale-[0.98] transition-all"
+          >
+            Connect Wallet to Enter Sandbox →
+          </button>
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#030712] pt-24 pb-32 px-6 overflow-hidden">
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 blur-[120px] rounded-full -mr-64 -mt-64 pointer-events-none" />
+
+      <div className="max-w-[1400px] mx-auto relative">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-12 gap-8">
+          <div>
+            <h1 className="text-4xl md:text-5xl font-display font-bold text-white mb-3 tracking-tight">API Explorer</h1>
+            <p className="text-on-surface-variant text-lg">Test premium endpoints with gasless <span className="text-primary font-mono font-bold">x402 micropayments</span>.</p>
+          </div>
+
+          <div className="bg-surface-container-low border border-white/10 rounded-2xl p-5 w-full lg:w-auto flex items-center gap-6 shadow-2xl">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center">
+                <Wallet className="w-5 h-5 text-primary" />
+              </div>
+              <div className="text-left">
+                <div className="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest leading-none mb-1">WALLET ADDR</div>
+                <div className="text-white font-mono text-xs flex items-center gap-2">
+                  {walletAddress?.slice(0, 6)}...{walletAddress?.slice(-4)} <span className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
+                </div>
+              </div>
+            </div>
+            <div className="h-8 w-px bg-white/10" />
+            <div className="text-left">
+              <div className="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest leading-none mb-1">NETWORK</div>
+              <div className="text-white font-mono text-xs flex items-center gap-2 uppercase">
+                <Box className="w-3 h-3 text-secondary" /> Monad Mainnet
+              </div>
+            </div>
+            <div className="h-8 w-px bg-white/10" />
+            <div className="text-left">
+              <div className="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest leading-none mb-1">STATE</div>
+              <div className="text-primary font-mono text-[10px] font-bold px-2 py-0.5 bg-primary/10 rounded border border-primary/20">LIVE_SANDBOX</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <aside className="lg:col-span-4 space-y-4">
+            <div className="flex items-center justify-between mb-4 px-2">
+              <span className="text-[10px] font-bold text-primary uppercase tracking-[0.2em]">ENDPOINTS</span>
+              <span className="text-[10px] font-mono text-on-surface-variant italic">AUTH REQUIRED</span>
+            </div>
+
+            {/* Global Asset Filter Dropdown */}
+            <div className="px-2 mb-6">
+              <div className="relative group">
+                <select 
+                  value={inputs.selectedAsset}
+                  onChange={(e) => setInputs({ ...inputs, selectedAsset: e.target.value })}
+                  className="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-white font-mono text-xs focus:border-primary outline-none transition-all appearance-none cursor-pointer hover:border-white/20"
+                >
+                  <option value="ALL">ALL ASSETS</option>
+                  {assets.map(asset => (
+                    <option key={asset} value={asset}>{asset}</option>
+                  ))}
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">
+                   <ChevronDown className="w-4 h-4" />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {endpoints.map((ep) => (
+                <button
+                  key={ep.id}
+                  onClick={() => { setSelectedId(ep.id); setResponse(null); }}
+                  className={`w-full group relative overflow-hidden text-left p-5 rounded-2xl border transition-all 
+                    ${selectedId === ep.id 
+                      ? 'bg-primary/5 border-primary shadow-[0_0_30px_rgba(91,46,255,0.1)]' 
+                      : 'bg-[#0a0a0f] border-white/5 hover:border-white/10 hover:bg-white/[0.02]'}`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase
+                      ${ep.method === 'GET' ? 'bg-secondary/10 text-secondary border-secondary/20' : 'bg-tertiary/10 text-tertiary border-tertiary/20'}`}>
+                      {ep.method}
+                    </span>
+                    <span className="text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">
+                      {ep.price}
+                    </span>
+                  </div>
+                  <h3 className="text-white font-display font-medium text-lg mb-1 leading-tight tracking-tight group-hover:text-primary transition-colors">
+                    {ep.name}
+                  </h3>
+                  <code className="text-[10px] font-mono text-on-surface-variant block truncate opacity-70 group-hover:opacity-100 transition-opacity">
+                    {ep.path}
+                  </code>
+                  
+                  {selectedId === ep.id && (
+                    <motion.div 
+                      layoutId="active-indicator"
+                      className="absolute right-0 top-0 bottom-0 w-1 bg-primary"
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          </aside>
+
+          <main className="lg:col-span-8 flex flex-col gap-6">
+            <div className="bg-surface-container-low border border-white/5 rounded-[32px] p-8 lg:p-10 shadow-2xl relative overflow-hidden group">
+              <div className="absolute top-0 right-0 p-8 opacity-20 pointer-events-none group-hover:scale-110 transition-transform">
+                <Code className="w-48 h-48 text-primary" />
+              </div>
+
+              <div className="relative z-10">
+                <div className="flex justify-between items-start mb-8">
+                  <div>
+                    <h2 className="text-2xl font-display font-bold text-white mb-2 flex items-center gap-3">
+                      Playground: {selectedEndpoint.name}
+                    </h2>
+                    <p className="text-on-surface-variant text-sm max-w-md">{selectedEndpoint.desc}</p>
+                  </div>
+                  <div className="bg-primary/10 border border-primary/30 rounded-xl px-4 py-2 text-primary font-mono text-xs font-bold whitespace-nowrap">
+                    COST: {selectedEndpoint.price}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest ml-1">SELECT ASSET</label>
+                    <select 
+                      className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white font-mono text-sm focus:border-primary outline-none transition-colors appearance-none"
+                      value={inputs.selectedAsset}
+                      onChange={(e) => setInputs({ ...inputs, selectedAsset: e.target.value })}
+                    >
+                      {assets.map(asset => (
+                        <option key={asset} value={asset}>{asset}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {selectedId === 'live-feed' && (
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest ml-1">LIMIT (1-50)</label>
+                      <input 
+                        type="number" 
+                        value={inputs.limit}
+                        onChange={(e) => setInputs({ ...inputs, limit: parseInt(e.target.value) })}
+                        className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white font-mono text-sm focus:border-primary outline-none transition-colors"
+                      />
+                    </div>
+                  )}
+
+                  {selectedId === 'trading-plan' && (
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest ml-1">RISK PROFILE</label>
+                      <select 
+                        className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white font-mono text-sm focus:border-primary outline-none transition-colors appearance-none"
+                        value={inputs.risk}
+                        onChange={(e) => setInputs({ ...inputs, risk: e.target.value })}
+                      >
+                        <option value="conservative">CONSERVATIVE</option>
+                        <option value="moderate">MODERATE</option>
+                        <option value="aggressive">AGGRESSIVE</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                <div className="relative group">
+                  <button 
+                    onClick={handleCall}
+                    disabled={isCalling || callCount >= 5}
+                    className={`w-full py-5 rounded-2xl font-mono text-sm font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-4 relative overflow-hidden
+                      ${callCount >= 5 
+                        ? 'bg-white/5 border border-white/10 text-on-surface-variant cursor-not-allowed' 
+                        : 'bg-primary text-white hover:bg-accent border shadow-[0_0_40px_rgba(91,46,255,0.3)] hover:scale-[1.02] active:scale-[0.98]'}`}
+                  >
+                    {isCalling ? (
+                      <RefreshCw className="w-5 h-5 animate-spin" />
+                    ) : callCount >= 5 ? (
+                      <>
+                        <Lock className="w-4 h-4" /> Usage Limit Reached
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4" /> Pay {selectedEndpoint.price} & Call {selectedEndpoint.name}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-[#020205] border border-white/10 rounded-[32px] overflow-hidden flex flex-col min-h-[500px] shadow-inner">
+              <div className="bg-white/5 px-6 py-4 border-b border-white/5 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-6">
+                  <div className="flex gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-red-500/30" />
+                    <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/30" />
+                    <div className="w-2.5 h-2.5 rounded-full bg-green-500/30" />
+                  </div>
+                  <div className="h-4 w-px bg-white/10" />
+                  <div className="flex bg-black/40 p-1 rounded-xl border border-white/5">
+                    {(['json', 'visual', 'logs'] as const).map(tab => (
+                      <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab)}
+                        className={`px-4 py-1.5 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest transition-all
+                          ${activeTab === tab ? 'bg-primary text-white' : 'text-on-surface-variant hover:text-white'}`}
+                      >
+                        {tab}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-4 w-full md:w-auto justify-between">
+                  <div className="text-[9px] font-mono text-on-surface-variant flex items-center gap-2">
+                    <Activity className="w-3 h-3 text-secondary animate-pulse" /> LATENCY: <span className="text-white">4ms</span>
+                  </div>
+                  <button 
+                    onClick={() => {
+                      if (response) {
+                        navigator.clipboard.writeText(JSON.stringify(response, null, 2));
+                        setShowToast(true);
+                        setTimeout(() => setShowToast(false), 2000);
+                      }
+                    }}
+                    className="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-lg text-[9px] font-mono font-bold text-on-surface-variant hover:text-white hover:border-white/20 transition-all"
+                  >
+                    <Copy className="w-3 h-3" /> COPY RESPONSE
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-0 relative">
+                <div className="absolute inset-0 overflow-auto p-8 custom-scrollbar">
+                  {isCalling ? (
+                    <div className="flex flex-col gap-3 py-4">
+                       <div className="flex items-center gap-3 text-primary animate-pulse font-mono text-sm italic">
+                          <RefreshCw className="w-4 h-4 animate-spin" /> ESTABLISHING SECURE TUNNEL...
+                       </div>
+                       <div className="text-[10px] text-on-surface-variant font-mono uppercase tracking-[0.2em]">Silo handshake in progress...</div>
+                    </div>
+                  ) : response ? (
+                    <div className={callCount > 5 ? 'blur-md pointer-events-none grayscale' : ''}>
+                      {activeTab === 'json' && <JsonHighlighter data={response} />}
+                      {activeTab === 'visual' && (
+                        <div className="space-y-6">
+                          <div className="flex items-center gap-3 mb-6">
+                            <Box className="w-5 h-5 text-secondary" />
+                            <h3 className="text-white font-display font-medium">Visual Intelligence Inspector</h3>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {Object.entries(response).map(([k, v]) => (
+                              <div key={k} className="bg-white/5 border border-white/5 rounded-2xl p-4">
+                                <div className="text-[10px] text-on-surface-variant uppercase mb-1 font-mono">{k}</div>
+                                <div className="text-white font-sans text-sm truncate">{typeof v === 'object' ? 'Structured Object' : String(v)}</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {activeTab === 'logs' && (
+                        <div className="space-y-2 font-mono text-xs">
+                          {logs.map((log, i) => (
+                            <div key={i} className="flex gap-4">
+                              <span className="text-secondary opacity-50">[{i}]</span>
+                              <span className="text-on-surface-variant">{log}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-on-surface-variant/40 italic flex flex-col items-center justify-center h-full gap-4 py-20 border-2 border-dashed border-white/5 rounded-2xl">
+                      <Terminal className="w-12 h-12 opacity-20" />
+                      <span className="text-xs uppercase tracking-widest font-mono">Awaiting x402 Payment & Call...</span>
+                    </div>
+                  )}
+
+                  {callCount >= 5 && (
+                    <div className="absolute inset-0 bg-[#030712]/80 backdrop-blur-md flex items-center justify-center p-8 text-center z-20">
+                       <div className="max-w-md">
+                          <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center mx-auto mb-6">
+                             <Lock className="w-8 h-8 text-primary" />
+                          </div>
+                          <h4 className="text-2xl font-display font-bold text-white mb-3 tracking-tight">Silo Capacity Exhausted</h4>
+                          <p className="text-on-surface-variant text-sm mb-8 leading-relaxed">
+                            Premium intelligence channels closed. Connect your enterprise wallet to resume real-time market data extraction.
+                          </p>
+                          <button 
+                            onClick={onConnect}
+                            className="bg-primary text-white px-10 py-3.5 rounded-xl font-mono text-xs font-black uppercase tracking-widest shadow-xl hover:bg-accent transition-all hover:scale-105"
+                          >
+                            UPGRADE Pipeline →
+                          </button>
+                       </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex flex-col md:flex-row items-center justify-between px-4 text-[10px] font-mono text-on-surface-variant gap-4">
+               <div className="flex items-center gap-6">
+                  <div className="flex items-center gap-2">
+                     CALLS REMAINING: <span className={`text-[11px] font-bold ${5 - callCount <= 1 ? 'text-red-400' : 'text-primary'}`}>{5 - callCount}</span>
+                  </div>
+                  <div className="h-4 w-px bg-white/10" />
+                  <div className="flex items-center gap-2">
+                     ENGINE STATUS: <span className="text-green-500 font-bold">STABLE</span>
+                  </div>
+               </div>
+               <div className="flex items-center gap-4">
+                  <span className="opacity-60 italic">Refreshes every 60 minutes</span>
+               </div>
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {isWalletPopupOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsWalletPopupOpen(false)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm" 
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="bg-surface-container-high border border-white/10 rounded-[32px] p-8 w-full max-w-sm relative z-10 shadow-2xl"
+            >
+              <div className="flex flex-col items-center text-center">
+                <div className="w-20 h-20 bg-primary/10 border border-primary/20 rounded-3xl flex items-center justify-center mb-6">
+                  <Shield className="w-10 h-10 text-primary animate-pulse" />
+                </div>
+                <h3 className="text-2xl font-display font-bold text-white mb-2">Approve Micropayment</h3>
+                <p className="text-on-surface-variant text-sm mb-8">
+                  KabarChog is requesting an x402 settlement of <span className="text-white font-bold">{selectedEndpoint.price}</span> for <span className="text-white font-bold">1 SILO ACCESS UNIT</span>.
+                </p>
+                
+                <div className="w-full space-y-3 mb-8">
+                  <div className="flex justify-between items-center bg-black/40 p-4 rounded-xl border border-white/5">
+                    <span className="text-[10px] font-mono text-on-surface-variant uppercase">Method</span>
+                    <span className="text-[11px] font-mono text-white">x402 Micropayment</span>
+                  </div>
+                  <div className="flex justify-between items-center bg-black/40 p-4 rounded-xl border border-white/5">
+                    <span className="text-[10px] font-mono text-on-surface-variant uppercase">Network</span>
+                    <span className="text-[11px] font-mono text-secondary">Monad Mainnet</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 w-full">
+                  <button 
+                    onClick={() => setIsWalletPopupOpen(false)}
+                    className="py-4 border border-white/10 rounded-2xl font-mono text-xs text-on-surface-variant hover:bg-white/5 transition-all"
+                  >
+                    CANCEL
+                  </button>
+                  <button 
+                    onClick={confirmCall}
+                    className="py-4 bg-primary text-white rounded-2xl font-mono text-xs font-bold hover:bg-accent ring-2 ring-primary/20 transition-all"
+                  >
+                    APPROVE
+                  </button>
+                </div>
+                
+                <div className="mt-6 flex items-center gap-2 text-[9px] font-mono text-on-surface-variant uppercase tracking-widest opacity-60">
+                   <Lock className="w-3 h-3" /> Secure Handshake Active
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showToast && (
+          <motion.div 
+            initial={{ opacity: 0, y: 50 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[150] flex items-center gap-4 bg-green-500/10 border border-green-500/20 backdrop-blur-xl px-6 py-4 rounded-2xl shadow-2xl"
+          >
+            <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center">
+              <Check className="w-4 h-4 text-green-500" />
+            </div>
+            <div>
+              <div className="text-[11px] font-black text-green-500 uppercase tracking-widest leading-none mb-1">Execution Success</div>
+              <div className="text-[10px] text-white font-mono opacity-80 uppercase">Data retrieved from encrypted silo</div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
 const CommunityView = () => {
   return (
     <div className="pt-20 px-6 max-w-7xl mx-auto min-h-screen pb-32">
@@ -774,6 +1309,7 @@ export default function App() {
   const [activeFeed, setActiveFeed] = useState('TECHNICAL');
   const [currentView, setCurrentView] = useState('product');
   const [isWalletConnected, setIsWalletConnected] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -786,7 +1322,10 @@ export default function App() {
   };
 
   const handleWalletConnect = () => {
-    setTimeout(() => setIsWalletConnected(true), 800);
+    setTimeout(() => {
+      setIsWalletConnected(true);
+      setWalletAddress('0x5B2EFF2794D2285E1e1492285E1e9D2285E1e9D22');
+    }, 800);
   };
 
   return (
@@ -824,8 +1363,8 @@ export default function App() {
               Product
             </button>
             <button 
-              onClick={() => { navigate('product'); setTimeout(() => scrollToSection('demo'), 100); }} 
-              className="font-mono text-sm text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+              onClick={() => navigate('demo')} 
+              className={`font-mono text-sm transition-colors cursor-pointer ${currentView === 'demo' ? 'text-primary border-b border-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
             >
               Demo
             </button>
@@ -858,7 +1397,7 @@ export default function App() {
               onClick={handleWalletConnect}
               className={`px-5 py-2 !text-[11px] ${isWalletConnected ? '!bg-green-500/10 !text-green-500 !border-green-500/30' : ''}`}
             >
-              {isWalletConnected ? '0x5B2...FF' : 'Connect Wallet'}
+              {isWalletConnected ? `${walletAddress?.slice(0, 5)}...${walletAddress?.slice(-2)}` : 'Connect Wallet'}
             </Button>
           </div>
         </div>
@@ -1822,6 +2361,21 @@ export default function App() {
       </motion.div>
     )}
 
+          {currentView === 'demo' && (
+            <motion.div
+              key="demo"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <DemoView 
+                onConnect={handleWalletConnect} 
+                isConnected={isWalletConnected}
+                walletAddress={walletAddress}
+              />
+            </motion.div>
+          )}
+
           {currentView === 'docs' && (
             <motion.div
               key="docs"
@@ -1978,13 +2532,8 @@ export default function App() {
             </div>
             
             <div className="flex items-center gap-8">
-              <button 
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="flex items-center gap-2 font-mono text-[9px] text-on-surface-variant font-bold tracking-widest uppercase hover:text-primary transition-colors cursor-pointer"
-              >
-                Back to surface <ArrowUp className="w-3 h-3" />
-              </button>
-                 UPTIME: <span className="text-green-500">99.98%</span>
+              <div className="flex items-center gap-2 font-mono text-[9px] text-on-surface-variant uppercase tracking-widest">
+                UPTIME: <span className="text-green-500">99.98%</span>
               </div>
               <div className="flex items-center gap-2 font-mono text-[9px] font-black text-secondary tracking-widest uppercase">
                 Powered on Monad
@@ -1997,7 +2546,8 @@ export default function App() {
               </button>
             </div>
           </div>
-        </footer >
-      </div >
-    );
+        </div>
+      </footer>
+    </div>
+  );
 }
